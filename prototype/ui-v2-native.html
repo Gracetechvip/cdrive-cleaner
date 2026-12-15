@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C 盘清理专家 · v2 设计原型</title>
+<style>
+:root{
+  --bg:#f3f4f6; --window:#ffffff; --surface:#ffffff; --surface2:#f7f8fa; --surface3:#eef0f3;
+  --border:#e5e7eb; --border2:#d1d5db; --text:#1f2328; --muted:#6b7280; --muted2:#9aa1ab;
+  --accent:#0f6cbd; --accent2:#0c5aa0; --accent-soft:#e7f0fb;
+  --green:#15803d; --green-soft:#e8f5ec; --amber:#b45309; --amber-soft:#fdf3e4; --red:#b91c1c; --red-soft:#fbeaea;
+  --seg-sys:#cbd5e1; --seg-free:#e9edf2;
+  --radius:8px; --radius-sm:6px;
+  --font:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+}
+html[data-theme="dark"]{
+  --bg:#1f1f1f; --window:#272727; --surface:#2b2b2b; --surface2:#323232; --surface3:#3a3a3a;
+  --border:#3a3a3a; --border2:#4a4a4a; --text:#e8e8e8; --muted:#a6a6a6; --muted2:#7d7d7d;
+  --accent:#4c9ce8; --accent2:#6cb0f0; --accent-soft:#243447;
+  --green:#4ade80; --green-soft:#1e3326; --amber:#e2a13a; --amber-soft:#332a1a; --red:#f08a8a; --red-soft:#3a2222;
+  --seg-sys:#4a4a4a; --seg-free:#333333;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);color:var(--text);background:var(--bg);display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+.window{width:1120px;max-width:100%;height:748px;max-height:96vh;background:var(--window);border:1px solid var(--border2);border-radius:var(--radius);box-shadow:0 22px 60px -24px rgba(15,23,42,.35);display:flex;flex-direction:column;overflow:hidden}
+/* title bar */
+.titlebar{height:36px;flex:0 0 36px;display:flex;align-items:center;padding:0 6px 0 12px;border-bottom:1px solid var(--border);background:var(--window);gap:9px}
+.appico{width:16px;height:16px;border-radius:4px;background:var(--accent);display:grid;place-items:center}
+.appico svg{width:11px;height:11px;color:#fff}
+.tname{font-size:12.5px;font-weight:600;color:var(--text)}
+.tspacer{flex:1}
+.tbtn{width:32px;height:28px;border:none;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;border-radius:5px;font-size:13px}
+.tbtn:hover{background:var(--surface3);color:var(--text)}
+.tbtn.close:hover{background:#e11d48;color:#fff}
+.themebtn{font-size:12px;color:var(--muted);background:transparent;border:1px solid var(--border);padding:4px 9px;border-radius:6px;cursor:pointer;margin-right:6px}
+.themebtn:hover{background:var(--surface2);color:var(--text)}
+/* layout */
+.app{flex:1;display:flex;min-height:0}
+.sidebar{width:196px;flex:0 0 196px;background:var(--surface2);border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column}
+.side-title{font-size:11px;font-weight:700;color:var(--muted2);letter-spacing:.06em;text-transform:uppercase;padding:0 10px 10px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;font-size:13px;color:var(--text);cursor:pointer;position:relative}
+.nav-item svg{width:16px;height:16px;color:var(--muted)}
+.nav-item:hover{background:var(--surface3)}
+.nav-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav-item.active svg{color:var(--accent)}
+.nav-item.active::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--accent)}
+.side-foot{margin-top:auto;font-size:11px;color:var(--muted2);padding:10px;line-height:1.6;border-top:1px solid var(--border)}
+.content{flex:1;min-width:0;overflow:auto;background:var(--bg);padding:18px 22px 20px}
+.page{display:none}
+.page.active{display:block}
+/* headings */
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.head h1{font-size:17px;font-weight:600}
+.head p{font-size:12px;color:var(--muted);margin-top:3px}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:7px;font-family:inherit;font-size:12.5px;font-weight:600;padding:7px 13px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer;transition:.12s}
+.btn svg{width:14px;height:14px}
+.btn:hover{background:var(--surface3)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent2)}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--surface3);color:var(--text)}
+.btn.sm{padding:5px 10px;font-size:12px}
+/* card */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+/* disk card */
+.disk{display:flex;gap:24px;align-items:flex-start}
+.disk .left{flex:0 0 372px}
+.big-free{font-size:30px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.big-free small{font-size:13px;font-weight:600;color:var(--muted);margin-left:3px}
+.sub{font-size:12px;color:var(--muted);margin-top:4px}
+.segbar{height:12px;border-radius:6px;overflow:hidden;display:flex;margin-top:16px;border:1px solid var(--border)}
+.segbar span{height:100%}
+.segbar .g{background:var(--green)} .segbar .a{background:var(--amber)} .segbar .r{background:var(--red)} .segbar .s{background:var(--seg-sys)} .segbar .f{background:var(--seg-free)}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;margin-top:14px}
+.legend .row{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);white-space:nowrap}
+.legend .sw{width:9px;height:9px;border-radius:2px;flex:0 0 9px}
+.legend .v{margin-left:auto;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.mini-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1}
+.mstat{border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;background:var(--surface)}
+.mstat .k{font-size:11.5px;color:var(--muted)}
+.mstat .n{font-size:19px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums}
+.mstat .h{font-size:10.5px;color:var(--muted2);margin-top:3px}
+/* suggestions list */
+.list-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-top:14px}
+.srow{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--border);font-size:12.5px}
+.srow:last-child{border-bottom:none}
+.dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+.srow .st{font-weight:600}
+.srow .sd{color:var(--muted)}
+/* table */
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.chips{margin-left:auto;display:flex;gap:4px}
+.chip{font-size:12px;padding:5px 11px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer}
+.chip:hover{background:var(--surface3)}
+.chip.active{background:var(--surface);border-color:var(--border2);color:var(--text);box-shadow:0 1px 1px rgba(0,0,0,.04)}
+.glabel{font-size:11px;font-weight:700;color:var(--muted2);letter-spacing:.05em;text-transform:uppercase;margin:12px 2px 6px}
+.table{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.trow{display:grid;grid-template-columns:34px 1fr 92px 96px 64px;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--border)}
+.trow:last-child{border-bottom:none}
+.trow:hover{background:var(--surface2)}
+.trow.checked{background:var(--accent-soft)}
+.cb{width:17px;height:17px;border:1.5px solid var(--border2);border-radius:4px;cursor:pointer;display:grid;place-items:center;background:var(--surface)}
+.cb svg{width:11px;height:11px;color:#fff;opacity:0}
+.trow.checked .cb{background:var(--accent);border-color:var(--accent)}
+.trow.checked .cb svg{opacity:1}
+.cb.lock{border:none;background:transparent;color:var(--muted2);cursor:default}
+.cb.lock svg{opacity:1;color:var(--muted2);width:15px;height:15px}
+.tname2{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:7px}
+.tdesc{font-size:11.5px;color:var(--muted);margin-top:2px}
+.tag{font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:4px}
+.tag.g{background:var(--green-soft);color:var(--green)}
+.tag.a{background:var(--amber-soft);color:var(--amber)}
+.tag.r{background:var(--red-soft);color:var(--red)}
+.tsize{text-align:right;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.topen{justify-self:end}
+.footbar{position:sticky;bottom:0;margin-top:14px;display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px}
+.footbar .sum{font-size:12.5px;color:var(--muted)}
+.footbar .sum b{color:var(--text);font-size:14px}
+.footbar .sum .big{color:var(--green);font-weight:800;font-size:14px}
+.footbar .sp{flex:1}
+/* bars */
+.barrow{display:grid;grid-template-columns:1fr 240px 92px 56px;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--border);font-size:12.5px}
+.barrow:last-child{border-bottom:none}
+.barrow .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:8px;background:var(--surface3);border-radius:4px;overflow:hidden}
+.track i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.track i.a{background:var(--amber)} .track i.r{background:var(--red)} .track i.g{background:var(--green)}
+/* log */
+.ltable{width:100%;border-collapse:collapse;font-size:12.5px}
+.ltable th{text-align:left;font-size:11px;font-weight:600;color:var(--muted2);text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;border-bottom:1px solid var(--border)}
+.ltable td{padding:11px 14px;border-bottom:1px solid var(--border)}
+.ltable tr:last-child td{border-bottom:none}
+/* settings */
+.setrow{display:flex;align-items:center;gap:16px;padding:13px 16px;border-bottom:1px solid var(--border)}
+.setrow:last-child{border-bottom:none}
+.setrow .l{flex:1}
+.setrow .t{font-size:12.5px;font-weight:600}
+.setrow .d{font-size:11.5px;color:var(--muted);margin-top:2px}
+.sw{width:40px;height:22px;border-radius:11px;background:var(--border2);position:relative;cursor:pointer;flex:0 0 40px;transition:.15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--accent)}
+.sw.on::after{left:20px}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(12px);background:var(--text);color:var(--window);padding:10px 16px;border-radius:8px;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <div class="appico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l9-3 9 3-9 3-9-3z"/><path d="M3 12l9 3 9-3"/><path d="M3 18l9 3 9-3"/></svg></div>
+    <div class="tname">C 盘清理专家</div>
+    <div class="tspacer"></div>
+    <button class="themebtn" onclick="toggleTheme()" id="themeBtn">暗色</button>
+    <button class="tbtn" title="最小化">—</button>
+    <button class="tbtn" title="最大化">▢</button>
+    <button class="tbtn close" title="关闭">✕</button>
+  </div>
+
+  <div class="app">
+    <aside class="sidebar">
+      <div class="side-title">导航</div>
+      <nav class="nav">
+        <div class="nav-item active" data-page="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>概览</div>
+        <div class="nav-item" data-page="clean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l13-7-3 15-3.5-6z"/></svg>清理</div>
+        <div class="nav-item" data-page="analyze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>空间分析</div>
+        <div class="nav-item" data-page="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/></svg>操作日志</div>
+        <div class="nav-item" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 2h-4l-.6 2.5a7 7 0 0 0-2 1.2L5.1 4 3 7.4l2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.3-.9c.6.5 1.3.9 2 1.2L10 22h4l.6-2.5c.7-.3 1.4-.7 2-1.2l2.3.9 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>设置</div>
+      </nav>
+      <div class="side-foot">绿色版 · 单文件<br>v2.0 · MIT 开源</div>
+    </aside>
+
+    <main class="content">
+      <!-- overview -->
+      <section class="page active" id="page-overview">
+        <div class="head"><div><h1>概览</h1><p>查看 C 盘空间构成，选择要清理的内容。</p></div>
+          <div><button class="btn" onclick="toast('正在重新扫描…')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>重新扫描</button></div>
+        </div>
+
+        <div class="card disk">
+          <div class="left">
+            <div class="big-free">25.4<small>GB 可用</small></div>
+            <div class="sub">总容量 238.3 GB · 已用 209.1 GB（87.7%）</div>
+            <div class="segbar">
+              <span class="g" style="width:5.5%"></span><span class="a" style="width:30.5%"></span><span class="r" style="width:8.6%"></span><span class="s" style="width:42.7%"></span><span class="f" style="width:10.7%"></span>
+            </div>
+            <div class="legend">
+              <div class="row"><span class="sw" style="background:var(--green)"></span>可自动清理<span class="v">13.0 GB</span></div>
+              <div class="row"><span class="sw" style="background:var(--amber)"></span>需人工判断<span class="v">72.5 GB</span></div>
+              <div class="row"><span class="sw" style="background:var(--red)"></span>谨慎处理<span class="v">20.5 GB</span></div>
+              <div class="row"><span class="sw" style="background:var(--seg-sys)"></span>系统及其他<span class="v">101.9 GB</span></div>
+              <div class="row"><span class="sw" style="background:var(--seg-free);border:1px solid var(--border2)"></span>可用<span class="v">25.4 GB</span></div>
+            </div>
+          </div>
+          <div class="mini-stats">
+            <div class="mstat"><div class="k">总容量</div><div class="n">238.3 GB</div><div class="h">C: NTFS</div></div>
+            <div class="mstat"><div class="k">已用</div><div class="n">209.1 GB</div><div class="h">占比 87.7%</div></div>
+            <div class="mstat"><div class="k">可用</div><div class="n" style="color:var(--green)">25.4 GB</div><div class="h">上次清理释放 12.5 GB</div></div>
+            <div class="mstat"><div class="k">其他磁盘</div><div class="n">6.6 TB</div><div class="h">D / T / U 可迁移</div></div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <button class="btn primary" onclick="go('clean')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l13-7-3 15-3.5-6z"/></svg>一键清理（低风险）</button>
+          <button class="btn" onclick="go('analyze')">查看空间分布</button>
+        </div>
+
+        <div class="glabel">建议</div>
+        <div class="list-card">
+          <div class="srow"><span class="dot" style="background:var(--green)"></span><span class="st">先清 13 GB 纯缓存</span><span class="sd">— Codex 旧运行时、更新包、浏览器缓存等，几乎零风险。</span></div>
+          <div class="srow"><span class="dot" style="background:var(--amber)"></span><span class="st">桌面资料可搬 D 盘</span><span class="sd">— 业务资料迁移到 D:，立竿见影且不影响系统。</span></div>
+          <div class="srow"><span class="dot" style="background:var(--red)"></span><span class="st">Adobe 建议正规卸载</span><span class="sd">— 确认不用后走 Creative Cloud 正规卸载。</span></div>
+        </div>
+      </section>
+
+      <!-- clean -->
+      <section class="page" id="page-clean">
+        <div class="head"><div><h1>清理</h1><p>默认只勾选低风险项；橙 / 红项仅定位，不自动删。</p></div>
+          <div><button class="btn" onclick="toast('正在扫描…')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>扫描</button></div>
+        </div>
+        <div class="toolbar">
+          <button class="btn ghost sm" onclick="selectLow()">仅选低风险</button>
+          <button class="btn ghost sm" onclick="clearSel()">清空</button>
+          <div class="chips">
+            <button class="chip active" data-f="all" onclick="filt('all',this)">全部</button>
+            <button class="chip" data-f="g" onclick="filt('g',this)">可清理</button>
+            <button class="chip" data-f="a" onclick="filt('a',this)">需判断</button>
+            <button class="chip" data-f="r" onclick="filt('r',this)">谨慎</button>
+          </div>
+        </div>
+        <div id="cleanList"></div>
+        <div class="footbar">
+          <div class="sum">已选 <b id="selN">0</b> 项 &nbsp;·&nbsp; 预计释放 <span class="big" id="selS">0 GB</span></div>
+          <div class="sp"></div>
+          <button class="btn" onclick="fake('移入回收站')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>移入回收站</button>
+          <button class="btn danger" onclick="fake('直接删除')">直接删除</button>
+        </div>
+      </section>
+
+      <!-- analyze -->
+      <section class="page" id="page-analyze">
+        <div class="head"><div><h1>空间分析</h1><p>按占用排序，点击打开可在资源管理器中定位。</p></div></div>
+        <div class="table" id="barList"></div>
+      </section>
+
+      <!-- log -->
+      <section class="page" id="page-log">
+        <div class="head"><div><h1>操作日志</h1><p>每次清理都会留档，可导出 CSV。</p></div>
+          <div><button class="btn" onclick="toast('已导出日志')">导出</button></div>
+        </div>
+        <div class="table" style="padding:2px 0">
+          <table class="ltable">
+            <thead><tr><th>时间</th><th>操作</th><th>类别</th><th>释放</th><th>结果</th></tr></thead>
+            <tbody>
+              <tr><td>2026-12-15 16:23</td><td>一键清理</td><td>Temp / 更新包 / 开发缓存 / 浏览器缓存</td><td style="color:var(--green);font-weight:700">12.54 GB</td><td>50 项成功</td></tr>
+              <tr><td>2026-12-15 16:22</td><td>扫描</td><td>全部</td><td>12.93 GB</td><td>预计可释放</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- settings -->
+      <section class="page" id="page-settings">
+        <div class="head"><div><h1>设置</h1><p>清理范围与安全选项。</p></div></div>
+        <div class="table">
+          <div class="setrow"><div class="l"><div class="t">包含系统级缓存</div><div class="d">NVIDIA 驱动更新包、Windows 更新下载缓存（需管理员）。</div></div><div class="sw on" onclick="this.classList.toggle('on')"></div></div>
+          <div class="setrow"><div class="l"><div class="t">默认删除到回收站</div><div class="d">开启则优先移入回收站，可还原。</div></div><div class="sw on" onclick="this.classList.toggle('on')"></div></div>
+          <div class="setrow"><div class="l"><div class="t">清理前再次确认</div><div class="d">执行删除前弹窗二次确认。</div></div><div class="sw on" onclick="this.classList.toggle('on')"></div></div>
+          <div class="setrow"><div class="l"><div class="t">扫描隐藏文件</div><div class="d">统计隐藏目录（如 .cache）的占用。</div></div><div class="sw" onclick="this.classList.toggle('on')"></div></div>
+        </div>
+        <div class="glabel">关于</div>
+        <div class="card" style="font-size:12.5px;color:var(--muted);line-height:1.8">
+          <b style="color:var(--text)">C 盘清理专家 v2.0</b> · 绿色单文件 · MIT License<br>
+          基于 .NET Framework 4.8（Windows 10/11 自带），无需安装、完全离线，不上传任何数据。<br>
+          源码与更新：github.com/&lt;your-name&gt;/cdrive-cleaner
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+function go(p){document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===p));document.querySelectorAll('.page').forEach(s=>s.classList.toggle('active',s.id==='page-'+p));}
+document.querySelectorAll('.nav-item').forEach(n=>n.onclick=()=>go(n.dataset.page));
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200);}
+function toggleTheme(){const d=document.documentElement;const n=d.getAttribute('data-theme')==='light'?'dark':'light';d.setAttribute('data-theme',n);document.getElementById('themeBtn').textContent=n==='light'?'暗色':'亮色';}
+
+const ITEMS=[
+ {t:'g',n:'系统级缓存（NVIDIA / Windows 更新）',d:'驱动更新包与系统更新下载缓存，可再生',s:5.4,on:true,admin:true},
+ {t:'g',n:'应用自动更新包缓存',d:'各客户端下载好的更新安装包（*updater）',s:3.0,on:true},
+ {t:'g',n:'Codex 旧运行时版本',d:'保留当前版本，清理历史版本与安装残留',s:2.2,on:true},
+ {t:'g',n:'Playwright 浏览器内核',d:'删除后可用 npx playwright install 重装',s:2.0,on:false},
+ {t:'g',n:'浏览器缓存（Edge / Chrome）',d:'仅清缓存，不动 Cookie、书签、密码',s:1.3,on:true},
+ {t:'g',n:'临时文件与崩溃转储',d:'%TEMP%、CrashDumps 等临时文件',s:0.4,on:true},
+ {t:'a',n:'Codex 内置浏览器站点数据',d:'localhost / canvas 等本地站点数据，建议在 Codex 内清理',s:16.7,on:false},
+ {t:'a',n:'Microsoft Edge 用户数据',d:'配置 + 缓存 + 历史混合，建议用 Edge 内清理',s:9.3,on:false},
+ {t:'a',n:'紫鸟浏览器 ziniaobrowser',d:'多店铺账号环境 + 内核，需在客户端内清理',s:9.9,on:false},
+ {t:'a',n:'飞书 LarkShell 本地数据',d:'消息 / 文档缓存，用飞书「存储空间」清理',s:9.9,on:false},
+ {t:'a',n:'微信 / 企业微信',d:'聊天文件缓存，用各客户端清理',s:7.6,on:false},
+ {t:'a',n:'桌面业务资料',d:'业务文件夹，建议迁移到 D 盘',s:7.7,on:false},
+ {t:'a',n:'Documents\\\\New project',d:'项目目录，建议归档到 D 盘',s:5.8,on:false},
+ {t:'a',n:'WPS 缓存',d:'云文档缓存与备份',s:4.2,on:false},
+ {t:'r',n:'Adobe 全家桶',d:'建议用 Creative Cloud 正规卸载',s:10.0,on:false},
+ {t:'r',n:'重复的指纹 / 防关联浏览器',d:'保留在用的一套，其余正规卸载',s:10.5,on:false}
+];
+const TL={g:'可自动清理',a:'需判断',r:'谨慎'};
+const fmt=g=>(g>=1?g.toFixed(1):g.toFixed(2))+' GB';
+const lockIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const checkIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+
+function render(){
+ const groups=[['g','可自动清理'],['a','需人工判断'],['r','谨慎处理']];
+ let html='';
+ groups.forEach(([k,label])=>{
+   html+='<div class="glabel" data-group="'+k+'">'+label+'</div><div class="table">';
+   ITEMS.forEach((it,i)=>{ if(it.t!==k) return;
+     const del=it.t==='g';
+     const cb=del?'<div class="cb" onclick="tog('+i+')">'+checkIco+'</div>':'<div class="cb lock">'+lockIco+'</div>';
+     const act=del?'':'<button class="btn sm topen" onclick="toast(\'已在资源管理器打开\')">打开</button>';
+     html+='<div class="trow '+(it.on&&del?'checked':'')+'" data-t="'+it.t+'" data-i="'+i+'">'
+       +cb
+       +'<div><div class="tname2">'+it.n+(it.admin?' <span class="tag" style="background:var(--accent-soft);color:var(--accent)">管理员</span>':'')+'</div><div class="tdesc">'+it.d+'</div></div>'
+       +'<div class="tsize">'+fmt(it.s)+'</div>'
+       +act
+       +'</div>';
+   });
+   html+='</div>';
+ });
+ document.getElementById('cleanList').innerHTML=html;
+ updateSum();
+}
+function tog(i){ if(ITEMS[i].t!=='g')return; ITEMS[i].on=!ITEMS[i].on; render(); }
+function updateSum(){let n=0,s=0;ITEMS.forEach(it=>{if(it.on&&it.t==='g'){n++;s+=it.s;}});document.getElementById('selN').textContent=n;document.getElementById('selS').textContent=fmt(s);}
+function selectLow(){ITEMS.forEach(it=>{if(it.t==='g')it.on=true;});render();}
+function clearSel(){ITEMS.forEach(it=>it.on=false);render();}
+function filt(f,el){document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));el.classList.add('active');
+ document.querySelectorAll('.glabel').forEach(g=>{g.style.display=(f==='all'||g.dataset.group===f)?'':'none';});
+ document.querySelectorAll('#cleanList .table').forEach(tb=>{const rows=tb.querySelectorAll('.trow');tb.style.display=(f==='all'||rows[0]&&rows[0].dataset.t===f)?'':'none';});
+}
+function fake(kind){let n=0,s=0;ITEMS.forEach(it=>{if(it.on&&it.t==='g'){n++;s+=it.s;}});toast(n?kind+'：将释放 '+fmt(s):'请先勾选可清理项');}
+
+const BARS=[['Codex 内置浏览器站点数据',16.3,'a'],['重复的指纹 / 防关联浏览器',10.5,'r'],['Adobe 全家桶',10.0,'r'],['紫鸟浏览器 ziniaobrowser',9.9,'a'],['飞书 LarkShell 本地数据',9.9,'a'],['Microsoft Edge 用户数据',9.3,'a'],['桌面业务资料',7.7,'a'],['微信 / 企业微信',7.6,'a'],['Documents\\\\New project',5.8,'a'],['WPS 缓存',4.2,'a']];
+const mx=Math.max(...BARS.map(b=>b[1]));
+document.getElementById('barList').innerHTML=BARS.map(b=>'<div class="barrow"><div class="nm">'+b[0]+'</div><div class="track"><i class="'+b[2]+'" style="width:'+(b[1]/mx*100).toFixed(1)+'%"></i></div><div class="tsize">'+b[1].toFixed(1)+' GB</div><button class="btn sm topen" onclick="toast(\'已在资源管理器打开\')">打开</button></div>').join('');
+
+render();
+const q=location.hash.slice(1).split('?');if(q[0]&&document.getElementById('page-'+q[0]))go(q[0]);
+const tm=(q[1]||'').match(/theme=(light|dark)/);const init=tm?tm[1]:'light';
+document.documentElement.setAttribute('data-theme',init);document.getElementById('themeBtn').textContent=init==='light'?'暗色':'亮色';
+</script>
+</body>
+</html>
