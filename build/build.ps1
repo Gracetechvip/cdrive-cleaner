@@ -41,10 +41,13 @@ $viContent = $viContent.Replace('__VER__', $v)
 [System.IO.File]::WriteAllText($vi, $viContent, (New-Object System.Text.UTF8Encoding($true)))
 
 $ico = Join-Path $root 'src\app.ico'
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ /win32manifest:"$man" /win32icon:"$ico" `
-    /resource:"$ico",app.ico /out:"$exe" `
-    /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
-    "$src" "$vi"
+$cscArgs = @(
+    '/nologo', '/target:winexe', '/platform:anycpu', '/optimize+',
+    "/win32manifest:$man", "/win32icon:$ico", "/resource:$ico,app.ico", "/out:$exe",
+    '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
+    $src, $vi
+)
+& $csc $cscArgs
 if ($LASTEXITCODE -ne 0) { throw "编译失败，退出码 $LASTEXITCODE" }
 
 foreach ($f in @('LICENSE','README.md')) {
