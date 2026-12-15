@@ -1,7 +1,7 @@
 ﻿<#
     build.ps1 —— 本地与 GitHub Actions 共用的构建脚本
     用法： pwsh ./build/build.ps1 -Version 2.0.0
-    产物： build/out/C盘清理专家.exe （单文件绿色 exe）
+    产物： build/out/CDiskCleaner.exe （单文件绿色 exe）
     依赖： Windows 自带 .NET Framework 4.x 的 csc.exe（无需安装 SDK）
 #>
 param(
@@ -24,7 +24,7 @@ if ($v -notmatch '^\d+\.\d+\.\d+') { $v = '2.0.0' }
 
 $src = Join-Path $root 'src\CDiskCleaner.cs'
 $man = Join-Path $root 'src\app.manifest'
-$exe = Join-Path $OutDir 'C盘清理专家.exe'
+$exe = Join-Path $OutDir 'CDiskCleaner.exe'
 $vi  = Join-Path $OutDir 'VersionInfo.cs'
 
 $viContent = @'

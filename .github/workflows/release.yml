@@ -26,16 +26,16 @@ jobs:
         run: |
           $ver = "${{ github.ref_name }}"
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "build/out/C盘清理专家.exe","LICENSE","README.md" `
+          Compress-Archive -Path "build/out/CDiskCleaner.exe","LICENSE","README.md" `
             -DestinationPath "dist/cdrive-cleaner-$ver.zip" -Force
-          $h = (Get-FileHash "build/out/C盘清理专家.exe" -Algorithm SHA256).Hash
-          "$h  C盘清理专家.exe" | Out-File -Encoding utf8 "dist/SHA256SUMS.txt"
+          $h = (Get-FileHash "build/out/CDiskCleaner.exe" -Algorithm SHA256).Hash
+          "$h  CDiskCleaner.exe" | Out-File -Encoding ascii "dist/SHA256SUMS.txt"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            build/out/C盘清理专家.exe
+            build/out/CDiskCleaner.exe
             dist/cdrive-cleaner-*.zip
             dist/SHA256SUMS.txt

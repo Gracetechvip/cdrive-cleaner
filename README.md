@@ -23,7 +23,7 @@
 
 ## 📥 下载 / 使用
 
-1. 打开本仓库的 [Releases](../../releases) 页面，下载最新版 `C盘清理专家.exe`（或 `.zip`）。
+1. 打开本仓库的 [Releases](../../releases) 页面，下载最新版 `CDiskCleaner.exe`（或 `.zip`）。
 2. 双击运行（会弹一次 UAC 管理员确认，用于清理系统缓存；点“是”）。
 3. 进入「清理」，默认已勾选绿色低风险项，点 **移入回收站** 或 **直接删除** 即可。
 
@@ -40,7 +40,7 @@
 
 ```powershell
 pwsh ./build/build.ps1 -Version 2.0.0
-# 产物：build/out/C盘清理专家.exe
+# 产物：build/out/CDiskCleaner.exe
 ```
 
 发布：打 tag `git tag v2.0.0 && git push --tags`，GitHub Actions 会自动编译并创建 Release（见 `.github/workflows/release.yml`）。

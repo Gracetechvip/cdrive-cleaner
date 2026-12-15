@@ -1,6 +1,7 @@
 # Build
 build/out/
 /C盘清理专家.exe
+/CDiskCleaner.exe
 *.pdb
 *.user
 .vs/
