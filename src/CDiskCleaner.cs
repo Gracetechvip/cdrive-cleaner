@@ -17,7 +17,7 @@ namespace CDiskCleaner
     static class AppInfo
     {
         public const string Name = "C 盘清理专家";
-        public const string Version = "2.0.0";
+        public const string Version = "2.0.1";
         public static string ConfigDir()
         {
             string exe = Application.StartupPath;
@@ -124,11 +124,21 @@ namespace CDiskCleaner
             if (string.IsNullOrEmpty(path)) return 0;
             try { if (!Directory.Exists(path)) return 0; } catch { return 0; }
             long total = 0; Stack<string> stack = new Stack<string>(); stack.Push(path);
+            int visited = 0;
             while (stack.Count > 0)
             {
+                if (++visited > 300000) break; // 防御异常目录结构
                 string d = stack.Pop();
                 try { foreach (string f in Directory.EnumerateFiles(d)) { try { total += new FileInfo(f).Length; } catch { } } } catch { }
-                try { foreach (string s in Directory.EnumerateDirectories(d)) stack.Push(s); } catch { }
+                try
+                {
+                    foreach (string s in Directory.EnumerateDirectories(d))
+                    {
+                        try { if ((File.GetAttributes(s) & FileAttributes.ReparsePoint) != 0) continue; } catch { continue; }
+                        stack.Push(s);
+                    }
+                }
+                catch { }
             }
             return total;
         }
@@ -301,25 +311,64 @@ namespace CDiskCleaner
 
         void Toast(string m) { toastMsg = m; toastTimer.Stop(); toastTimer.Start(); Invalidate(); }
 
+        DateTime lastScanAt = DateTime.MinValue;
+        int scanGen = 0;
+
         void StartScan()
         {
-            if (scanning) return; scanning = true; scanText = "扫描中…"; scanTimer.Start();
+            scanGen++;
+            int myGen = scanGen;
+            scanning = true; scanText = "扫描中… 0/" + items.Count; scanTimer.Start(); Invalidate();
             Thread th = new Thread(delegate ()
             {
-                for (int i = 0; i < items.Count; i++)
+                try
                 {
-                    Item it = items[i]; long s = Scanner.ItemSize(it);
-                    this.BeginInvoke(new Action(delegate { it.Size = s; it.Scanned = true; scanText = "扫描中… " + (i + 1) + "/" + items.Count; }));
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        if (myGen != scanGen) return;
+                        Item it = items[i];
+                        long s = Scanner.ItemSize(it);
+                        int idx = i;
+                        this.BeginInvoke(new Action(delegate
+                        {
+                            if (myGen != scanGen) return;
+                            it.Size = s; it.Scanned = true;
+                            scanText = "扫描中… " + (idx + 1) + "/" + items.Count;
+                        }));
+                    }
                 }
-                this.BeginInvoke(new Action(delegate { scanning = false; scanText = ""; scanTimer.Stop(); SelectLowRisk(); Invalidate(); }));
+                catch (Exception ex) { AppInfo.CrashLog(ex); }
+                finally
+                {
+                    if (myGen == scanGen)
+                    {
+                        try
+                        {
+                            this.BeginInvoke(new Action(delegate
+                            {
+                                if (myGen != scanGen) return;
+                                scanning = false; scanText = ""; scanTimer.Stop();
+                                try { DiskRefresh(); } catch { }
+                                lastScanAt = DateTime.Now;
+                                SelectLowRisk();
+                                Toast("扫描完成 · 可用 " + Scanner.Fmt(diskFree));
+                            }));
+                        }
+                        catch { }
+                    }
+                }
             });
             th.IsBackground = true; th.Start();
         }
+
         void Rescan()
         {
-            if (scanning || busy) return;
+            if (busy) return;
+            items = Scanner.Build();
             for (int i = 0; i < items.Count; i++) { items[i].Size = 0; items[i].Scanned = false; items[i].Selected = false; }
             try { DiskRefresh(); } catch { }
+            scrollClean = 0;
+            Invalidate();
             StartScan();
         }
         void SelectLowRisk() { for (int i = 0; i < items.Count; i++) items[i].Selected = (items[i].Group == "green"); Invalidate(); }
@@ -518,6 +567,12 @@ namespace CDiskCleaner
                 PlainButton(g, b, btnText, "refresh", btn);
             }
         }
+        void DrawScanStatus(Graphics g, Rectangle c)
+        {
+            string s = scanning ? (scanText.Length > 0 ? scanText : "扫描中…")
+                     : (lastScanAt != DateTime.MinValue ? ("上次扫描 " + lastScanAt.ToString("HH:mm:ss")) : "尚未扫描");
+            TL(g, s, fTiny, T.Muted2, c.X + PX, c.Y + 58);
+        }
 
         void PrimaryButton(Graphics g, Rectangle r, string label, string icon, Action a)
         {
@@ -547,6 +602,7 @@ namespace CDiskCleaner
         void PageOverview(Graphics g, Rectangle c)
         {
             PageHead(g, c, "概览", "查看 C 盘空间构成，选择要清理的内容。", "重新扫描", delegate { Rescan(); });
+            DrawScanStatus(g, c);
 
             long gS = 0, yS = 0, rS = 0;
             for (int i = 0; i < items.Count; i++) { if (items[i].Group == "green") gS += items[i].Size; else if (items[i].Group == "yellow") yS += items[i].Size; else rS += items[i].Size; }
@@ -677,6 +733,7 @@ namespace CDiskCleaner
         void PageClean(Graphics g, Rectangle c)
         {
             PageHead(g, c, "清理", "默认只勾选低风险项；橙 / 红项仅定位，不自动删。", "扫描", delegate { Rescan(); });
+            DrawScanStatus(g, c);
 
             // toolbar
             int ty = c.Y + 80;
@@ -815,6 +872,7 @@ namespace CDiskCleaner
                 this.BeginInvoke(new Action(delegate
                 {
                     try { DiskRefresh(); } catch { }
+                    lastScanAt = DateTime.Now;
                     logs.Insert(0, new LogEntry(DateTime.Now.ToString("yyyy-MM-dd HH:mm"), permanent ? "直接删除" : "移入回收站", "一键清理", Scanner.Fmt(finalFreed), snap.Count + " 项"));
                     busy = false; busyText = ""; Toast("清理完成，释放约 " + Scanner.Fmt(finalFreed));
                 }));
@@ -943,7 +1001,7 @@ namespace CDiskCleaner
         {
             items = Scanner.Build();
             for (int i = 0; i < items.Count; i++) { items[i].Size = Scanner.ItemSize(items[i]); items[i].Scanned = true; }
-            SelectLowRisk(); scanning = false;
+            SelectLowRisk(); scanning = false; lastScanAt = DateTime.Now;
             try { DiskRefresh(); } catch { }
             logs.Clear(); logs.Add(new LogEntry(DateTime.Now.ToString("yyyy-MM-dd HH:mm"), "移入回收站", "一键清理", "12.5 GB", "示例记录"));
         }
